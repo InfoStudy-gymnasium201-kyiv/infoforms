@@ -113,15 +113,23 @@
     };
 
     // --- UTILITIES & NORMALIZATION ---
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function normalizeQuizData(data) {
         if (!data || typeof data !== 'object') return null;
 
-        // Перевірка старого чи нового формату за ключами title / quizTitle
         const title = data.title || data.quizTitle;
         if (!title || !data.questions || !Array.isArray(data.questions)) return null;
 
         const normalizedQuestions = data.questions.map((q, idx) => {
-            // Визначення типу питання
             let type = q.type || 'single_choice';
             
             if (type === 'matching') {
@@ -146,7 +154,6 @@
                 };
             }
 
-            // Звичайне питання (старий формат або single_choice / true_false)
             let rawOptions = q.options || [];
             let options = rawOptions.map(opt => typeof opt === 'object' ? opt.text : opt);
             
@@ -176,7 +183,7 @@
 
     function formatText(text) {
         if (!text) return '';
-        return text.replace(/\/n/g, '\n');
+        return escapeHtml(text).replace(/\/n/g, '\n');
     }
 
     function getUrlFromParams() {
@@ -208,7 +215,6 @@
             if (normalizedData) {
                 state.quizData = normalizedData;
                 
-                // Оновлення текстових блоків у Header та Hero
                 document.getElementById('header-title').innerText = normalizedData.title;
                 document.getElementById('page-title').innerText = `${normalizedData.title} | Інтерактивні тести`;
                 document.getElementById('hero-title').innerText = normalizedData.title;
@@ -231,8 +237,9 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function handleAnswer(qIndex, answer) {
-        state.userAnswers[qIndex] = answer;
+    function handleAnswerByIndex(qIndex, optIndex) {
+        const selectedOpt = state.quizData.questions[qIndex].options[optIndex];
+        state.userAnswers[qIndex] = selectedOpt;
         render(); 
     }
 
@@ -296,10 +303,6 @@
         setView('submission');
     }
 
-    /**
-     * Формує детальний JSON-звіт із назвою тесту, усіма питаннями,
-     * відповідями учня (вірними й невірними) та еталонними відповідями.
-     */
     function buildResultsJsonPayload(score, total) {
         const detailedAnswers = state.quizData.questions.map((q, idx) => {
             const rawUserAnswer = state.userAnswers[idx] ?? null;
@@ -309,7 +312,6 @@
             let formattedCorrectAnswer = null;
 
             if (q.type === 'matching') {
-                // Розшифровуємо відповідність у зручний для читання об'єкт
                 const userPairs = {};
                 const correctPairs = {};
 
@@ -360,7 +362,6 @@
         state.isSubmitting = true;
         render();
 
-        // 1. Обчислення результату
         let score = 0;
         const total = state.quizData.questions.length;
         state.quizData.questions.forEach((q, idx) => {
@@ -370,17 +371,15 @@
         });
         const scoreText = `${score} / ${total}`;
 
-        // 2. Формування JSON-запису з назвою тестування та всіма відповідями учня
         const resultsJsonStr = buildResultsJsonPayload(score, total);
 
-        // 3. Підготовка Google Form
         const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSd_Pbc892R85y2-DdYRnzAbJEGl_L5_sqhjmrFpEV1SSSpedw/formResponse';
         const formData = new URLSearchParams();
         
-        formData.append('entry.36623648', state.studentName);       // ПІБ
-        formData.append('entry.1910569412', state.studentClass);    // Клас
-        formData.append('entry.619214537', scoreText);              // Оцінка
-        formData.append('entry.1914754828', resultsJsonStr);        // JSON-запис (назва тесту + всі відповіді учня)
+        formData.append('entry.36623648', state.studentName);
+        formData.append('entry.1910569412', state.studentClass);
+        formData.append('entry.619214537', scoreText);
+        formData.append('entry.1914754828', resultsJsonStr);
 
         try {
             await fetch(formUrl, {
@@ -430,7 +429,7 @@
                         <p class="text-xs text-slate-500">Не вдалося завантажити матеріали тесту</p>
                     </div>
                 </div>
-                <p class="text-slate-600 text-sm mb-6 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">${state.error}</p>
+                <p class="text-slate-600 text-sm mb-6 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">${escapeHtml(state.error)}</p>
                 <div class="flex justify-end">
                     <a href="https://infostudy-gymnasium201-kyiv.github.io" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-sm">
                         Повернутися на головну
@@ -458,7 +457,7 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Прізвище та Ім'я учня/учениці</label>
                         <input 
                             type="text" 
-                            value="${state.studentName}"
+                            value="${escapeHtml(state.studentName)}"
                             oninput="updateStudentData('studentName', this.value)"
                             placeholder="Наприклад: Іванов Іван"
                             ${state.isSubmitting ? 'disabled' : ''}
@@ -470,7 +469,7 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Клас</label>
                         <input 
                             type="text" 
-                            value="${state.studentClass}"
+                            value="${escapeHtml(state.studentClass)}"
                             oninput="updateStudentData('studentClass', this.value)"
                             placeholder="Наприклад: 10-А"
                             ${state.isSubmitting ? 'disabled' : ''}
@@ -511,7 +510,7 @@
             let optionsHtml = '';
 
             if (q.type === 'single_choice') {
-                optionsHtml = q.options.map((opt) => {
+                optionsHtml = q.options.map((opt, optIdx) => {
                     const isSelected = state.userAnswers[idx] === opt;
                     const borderClass = isSelected 
                         ? 'border-brand-500 bg-brand-50/60 shadow-sm ring-1 ring-brand-500' 
@@ -523,9 +522,8 @@
                                 <input
                                     type="radio"
                                     name="question-${idx}"
-                                    value="${opt.replace(/"/g, '&quot;')}" 
                                     ${isSelected ? 'checked' : ''}
-                                    onchange="handleAnswer(${idx}, this.value)"
+                                    onchange="handleAnswerByIndex(${idx}, ${optIdx})"
                                     class="w-4 h-4 text-brand-600 focus:ring-brand-500 border-slate-300"
                                 />
                             </div>
@@ -546,8 +544,8 @@
                                 >
                                     <option value="">Оберіть варіант...</option>
                                     ${q.right_items.map(r => `
-                                        <option value="${r.key}" ${currentAns[item.id] === r.key ? 'selected' : ''}>
-                                            ${r.key}) ${formatText(r.text)}
+                                        <option value="${escapeHtml(r.key)}" ${currentAns[item.id] === r.key ? 'selected' : ''}>
+                                            ${escapeHtml(r.key)}) ${formatText(r.text)}
                                         </option>
                                     `).join('')}
                                 </select>
@@ -574,7 +572,7 @@
                             >
                                 <option value="">[пропуск ${i + 1}]</option>
                                 ${opts.map(o => `
-                                    <option value="${o.replace(/"/g, '&quot;')}" ${currentAns[i] === o ? 'selected' : ''}>${o}</option>
+                                    <option value="${escapeHtml(o)}" ${currentAns[i] === o ? 'selected' : ''}>${escapeHtml(o)}</option>
                                 `).join('')}
                             </select>
                         `);
@@ -610,7 +608,6 @@
             `;
         }).join('');
 
-        // Навігаційна сітка у боковій панелі
         const navGrid = state.quizData.questions.map((_, idx) => {
             const isAnswered = isQuestionAnswered(idx);
             const bgClass = isAnswered 
@@ -717,7 +714,7 @@
                     
                     <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 inline-flex items-center gap-3 text-xs sm:text-sm text-slate-600 mb-6">
                         <i data-lucide="check-circle-2" class="w-5 h-5 text-brand-600 flex-shrink-0"></i>
-                        <span>Результат збережено для: <strong class="text-slate-800">${state.studentName} (${state.studentClass})</strong></span>
+                        <span>Результат збережено для: <strong class="text-slate-800">${escapeHtml(state.studentName)} (${escapeHtml(state.studentClass)})</strong></span>
                     </div>
 
                     <div class="flex justify-center">
