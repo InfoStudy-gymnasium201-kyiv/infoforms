@@ -113,28 +113,8 @@
     };
 
     // --- UTILITIES & NORMALIZATION ---
-    function sanitizeAngleBrackets(value) {
-        if (typeof value === 'string') {
-            return value.replace(/</g, '‹').replace(/>/g, '›');
-        }
-        if (Array.isArray(value)) {
-            return value.map(sanitizeAngleBrackets);
-        }
-        if (value && typeof value === 'object') {
-            const sanitizedObj = {};
-            for (const key of Object.keys(value)) {
-                sanitizedObj[key] = sanitizeAngleBrackets(value[key]);
-            }
-            return sanitizedObj;
-        }
-        return value;
-    }
-
-    function normalizeQuizData(rawData) {
-        if (!rawData || typeof rawData !== 'object') return null;
-
-        // Замінюємо всі < та > у завантаженому JSON на ‹ та ›
-        const data = sanitizeAngleBrackets(rawData);
+    function normalizeQuizData(data) {
+        if (!data || typeof data !== 'object') return null;
 
         // Перевірка старого чи нового формату за ключами title / quizTitle
         const title = data.title || data.quizTitle;
