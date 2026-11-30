@@ -113,14 +113,20 @@
     };
 
     // --- UTILITIES & NORMALIZATION ---
-    function escapeHtml(str) {
-        if (str === null || str === undefined) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+    function createEl(tag, className = '', text = null) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== null && text !== undefined) {
+            el.textContent = text;
+        }
+        return el;
+    }
+
+    function createIcon(name, className = '') {
+        const i = document.createElement('i');
+        i.setAttribute('data-lucide', name);
+        if (className) i.className = className;
+        return i;
     }
 
     function normalizeQuizData(data) {
@@ -182,8 +188,8 @@
     }
 
     function formatText(text) {
-        if (!text) return '';
-        return escapeHtml(text).replace(/\/n/g, '\n');
+        if (text === null || text === undefined) return '';
+        return String(text).replace(/\/n/g, '\n');
     }
 
     function getUrlFromParams() {
@@ -215,10 +221,10 @@
             if (normalizedData) {
                 state.quizData = normalizedData;
                 
-                document.getElementById('header-title').innerText = normalizedData.title;
-                document.getElementById('page-title').innerText = `${normalizedData.title} | Інтерактивні тести`;
-                document.getElementById('hero-title').innerText = normalizedData.title;
-                document.getElementById('hero-desc').innerText = `Тест містить ${normalizedData.questions.length} запитань. Перевірте свої знання та збережіть результат після виконання!`;
+                document.getElementById('header-title').textContent = normalizedData.title;
+                document.getElementById('page-title').textContent = `${normalizedData.title} | Інтерактивні тести`;
+                document.getElementById('hero-title').textContent = normalizedData.title;
+                document.getElementById('hero-desc').textContent = `Тест містить ${normalizedData.questions.length} запитань. Перевірте свої знання та збережіть результат після виконання!`;
                 
                 setView('quiz');
             } else {
@@ -237,9 +243,8 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function handleAnswerByIndex(qIndex, optIndex) {
-        const selectedOpt = state.quizData.questions[qIndex].options[optIndex];
-        state.userAnswers[qIndex] = selectedOpt;
+    function handleAnswer(qIndex, answer) {
+        state.userAnswers[qIndex] = answer;
         render(); 
     }
 
@@ -262,7 +267,7 @@
     function isQuestionAnswered(qIndex) {
         const q = state.quizData.questions[qIndex];
         const ans = state.userAnswers[qIndex];
-        if (!ans) return false;
+        if (ans === undefined || ans === null) return false;
 
         if (q.type === 'matching') {
             return Object.keys(ans).length === q.left_items.length && Object.values(ans).every(v => v !== '');
@@ -405,99 +410,106 @@
         window.location.reload();
     }
 
-    // --- VIEW RENDERERS ---
+    // --- DOM VIEW RENDERERS ---
 
     function renderLoading() {
-        return `
-            <div class="flex flex-col items-center justify-center py-20">
-                <div class="loader rounded-full border-4 border-slate-200 h-14 w-14 mb-4"></div>
-                <h2 class="text-lg font-bold font-heading text-slate-700">Завантаження питань тесту...</h2>
-                <p class="text-xs text-slate-500 mt-1">Це займе лише декілька секунд</p>
-            </div>
-        `;
+        const wrapper = createEl('div', 'flex flex-col items-center justify-center py-20');
+        wrapper.append(
+            createEl('div', 'loader rounded-full border-4 border-slate-200 h-14 w-14 mb-4'),
+            createEl('h2', 'text-lg font-bold font-heading text-slate-700', 'Завантаження питань тесту...'),
+            createEl('p', 'text-xs text-slate-500 mt-1', 'Це займе лише декілька секунд')
+        );
+        return wrapper;
     }
 
     function renderError() {
-        return `
-            <div class="max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-red-200">
-                <div class="flex items-center gap-4 mb-4">
-                    <div class="bg-red-50 p-3 rounded-xl border border-red-100 flex-shrink-0">
-                        <i data-lucide="alert-triangle" class="w-8 h-8 text-red-600"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-xl font-bold font-heading text-slate-800">Помилка завантаження</h2>
-                        <p class="text-xs text-slate-500">Не вдалося завантажити матеріали тесту</p>
-                    </div>
-                </div>
-                <p class="text-slate-600 text-sm mb-6 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">${escapeHtml(state.error)}</p>
-                <div class="flex justify-end">
-                    <a href="https://infostudy-gymnasium201-kyiv.github.io" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-sm">
-                        Повернутися на головну
-                    </a>
-                </div>
-            </div>
-        `;
+        const card = createEl('div', 'max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-red-200');
+        
+        const header = createEl('div', 'flex items-center gap-4 mb-4');
+        const iconBox = createEl('div', 'bg-red-50 p-3 rounded-xl border border-red-100 flex-shrink-0');
+        iconBox.appendChild(createIcon('alert-triangle', 'w-8 h-8 text-red-600'));
+        
+        const titles = createEl('div');
+        titles.append(
+            createEl('h2', 'text-xl font-bold font-heading text-slate-800', 'Помилка завантаження'),
+            createEl('p', 'text-xs text-slate-500', 'Не вдалося завантажити матеріали тесту')
+        );
+        header.append(iconBox, titles);
+
+        const errText = createEl('p', 'text-slate-600 text-sm mb-6 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100', state.error);
+
+        const footer = createEl('div', 'flex justify-end');
+        const backLink = createEl('a', 'bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-sm', 'Повернутися на головну');
+        backLink.href = 'https://infostudy-gymnasium201-kyiv.github.io';
+        footer.appendChild(backLink);
+
+        card.append(header, errText, footer);
+        return card;
     }
 
     function renderSubmission() {
         const isValid = state.studentName.trim() && state.studentClass.trim();
+        const card = createEl('div', 'max-w-xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200');
 
-        return `
-            <div class="max-w-xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200">
-                <div class="text-center mb-8">
-                    <div class="bg-brand-50 border border-brand-100 p-4 rounded-2xl inline-block mb-3">
-                        <i data-lucide="user-check" class="w-10 h-10 text-brand-600"></i>
-                    </div>
-                    <h2 class="text-2xl font-bold font-heading text-slate-800">Збереження результату</h2>
-                    <p class="text-xs text-slate-500 mt-1">Введіть ваші дані для відправки оцінки вчителю</p>
-                </div>
+        const header = createEl('div', 'text-center mb-8');
+        const iconWrap = createEl('div', 'bg-brand-50 border border-brand-100 p-4 rounded-2xl inline-block mb-3');
+        iconWrap.appendChild(createIcon('user-check', 'w-10 h-10 text-brand-600'));
+        header.append(
+            iconWrap,
+            createEl('h2', 'text-2xl font-bold font-heading text-slate-800', 'Збереження результату'),
+            createEl('p', 'text-xs text-slate-500 mt-1', 'Введіть ваші дані для відправки оцінки вчителю')
+        );
 
-                <div class="space-y-5">
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Прізвище та Ім'я учня/учениці</label>
-                        <input 
-                            type="text" 
-                            value="${escapeHtml(state.studentName)}"
-                            oninput="updateStudentData('studentName', this.value)"
-                            placeholder="Наприклад: Іванов Іван"
-                            ${state.isSubmitting ? 'disabled' : ''}
-                            class="w-full p-3.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none disabled:bg-slate-50 transition"
-                        >
-                    </div>
+        const form = createEl('div', 'space-y-5');
 
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Клас</label>
-                        <input 
-                            type="text" 
-                            value="${escapeHtml(state.studentClass)}"
-                            oninput="updateStudentData('studentClass', this.value)"
-                            placeholder="Наприклад: 10-А"
-                            ${state.isSubmitting ? 'disabled' : ''}
-                            class="w-full p-3.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none disabled:bg-slate-50 transition"
-                        >
-                    </div>
+        // Поле ПІБ
+        const nameGroup = createEl('div');
+        nameGroup.appendChild(createEl('label', 'block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2', "Прізвище та Ім'я учня/учениці"));
+        const nameInput = createEl('input', 'w-full p-3.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none disabled:bg-slate-50 transition');
+        nameInput.type = 'text';
+        nameInput.value = state.studentName;
+        nameInput.placeholder = 'Наприклад: Іванов Іван';
+        nameInput.disabled = state.isSubmitting;
+        nameInput.addEventListener('input', (e) => updateStudentData('studentName', e.target.value));
+        nameGroup.appendChild(nameInput);
 
-                    <div class="pt-2">
-                        <button 
-                            id="submit-btn"
-                            onclick="submitResults()"
-                            ${!isValid || state.isSubmitting ? 'disabled' : ''}
-                            class="${isValid && !state.isSubmitting 
-                                ? 'w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md hover:shadow-lg flex justify-center items-center gap-2 cursor-pointer' 
-                                : 'w-full bg-slate-200 text-slate-400 font-bold py-3.5 px-6 rounded-xl cursor-not-allowed flex justify-center items-center gap-2'}"
-                        >
-                            ${state.isSubmitting ? `
-                                <div class="loader rounded-full border-2 border-slate-300 h-5 w-5 mr-2"></div>
-                                Збереження...
-                            ` : `
-                                <i data-lucide="send" class="w-4 h-4"></i>
-                                Завершити та надіслати
-                            `}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+        // Поле Клас
+        const classGroup = createEl('div');
+        classGroup.appendChild(createEl('label', 'block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2', 'Клас'));
+        const classInput = createEl('input', 'w-full p-3.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none disabled:bg-slate-50 transition');
+        classInput.type = 'text';
+        classInput.value = state.studentClass;
+        classInput.placeholder = 'Наприклад: 10-А';
+        classInput.disabled = state.isSubmitting;
+        classInput.addEventListener('input', (e) => updateStudentData('studentClass', e.target.value));
+        classGroup.appendChild(classInput);
+
+        // Кнопка відправки
+        const btnWrap = createEl('div', 'pt-2');
+        const submitBtn = createEl('button');
+        submitBtn.id = 'submit-btn';
+        submitBtn.disabled = !isValid || state.isSubmitting;
+        submitBtn.className = (isValid && !state.isSubmitting)
+            ? 'w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md hover:shadow-lg flex justify-center items-center gap-2 cursor-pointer'
+            : 'w-full bg-slate-200 text-slate-400 font-bold py-3.5 px-6 rounded-xl cursor-not-allowed flex justify-center items-center gap-2';
+        submitBtn.addEventListener('click', submitResults);
+
+        if (state.isSubmitting) {
+            submitBtn.append(
+                createEl('div', 'loader rounded-full border-2 border-slate-300 h-5 w-5 mr-2'),
+                document.createTextNode('Збереження...')
+            );
+        } else {
+            submitBtn.append(
+                createIcon('send', 'w-4 h-4'),
+                document.createTextNode('Завершити та надіслати')
+            );
+        }
+        btnWrap.appendChild(submitBtn);
+
+        form.append(nameGroup, classGroup, btnWrap);
+        card.append(header, form);
+        return card;
     }
 
     function renderQuiz() {
@@ -506,174 +518,177 @@
         const isAllAnswered = answeredCount === totalQuestions;
         const progressPercentage = Math.round((answeredCount / totalQuestions) * 100);
 
-        const questionsHtml = state.quizData.questions.map((q, idx) => {
-            let optionsHtml = '';
+        const grid = createEl('div', 'grid grid-cols-1 lg:grid-cols-12 gap-8');
 
-            if (q.type === 'single_choice') {
-                optionsHtml = q.options.map((opt, optIdx) => {
-                    const isSelected = state.userAnswers[idx] === opt;
-                    const borderClass = isSelected 
-                        ? 'border-brand-500 bg-brand-50/60 shadow-sm ring-1 ring-brand-500' 
-                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50';
-                    
-                    return `
-                        <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${borderClass}">
-                            <div class="pt-0.5 flex-shrink-0">
-                                <input
-                                    type="radio"
-                                    name="question-${idx}"
-                                    ${isSelected ? 'checked' : ''}
-                                    onchange="handleAnswerByIndex(${idx}, ${optIdx})"
-                                    class="w-4 h-4 text-brand-600 focus:ring-brand-500 border-slate-300"
-                                />
-                            </div>
-                            <span class="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">${formatText(opt)}</span>
-                        </label>
-                    `;
-                }).join('');
-            } else if (q.type === 'matching') {
-                const currentAns = state.userAnswers[idx] || {};
-                optionsHtml = `
-                    <div class="space-y-4">
-                        ${q.left_items.map(item => `
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                                <span class="text-sm font-medium text-slate-700">${item.id}. ${formatText(item.text)}</span>
-                                <select 
-                                    onchange="handleMatchingAnswer(${idx}, ${item.id}, this.value)"
-                                    class="p-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 outline-none"
-                                >
-                                    <option value="">Оберіть варіант...</option>
-                                    ${q.right_items.map(r => `
-                                        <option value="${escapeHtml(r.key)}" ${currentAns[item.id] === r.key ? 'selected' : ''}>
-                                            ${escapeHtml(r.key)}) ${formatText(r.text)}
-                                        </option>
-                                    `).join('')}
-                                </select>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
-            } else if (q.type === 'fill_in_blanks') {
+        // --- Sidebar ---
+        const aside = createEl('aside', 'lg:col-span-3 order-2 lg:order-1');
+        const stickyBox = createEl('div', 'sticky top-20 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5');
+
+        // Прогрес
+        const progressSection = createEl('div');
+        const progressHeader = createEl('div', 'flex justify-between items-center mb-2');
+        progressHeader.append(
+            createEl('span', 'text-xs font-bold text-slate-400 uppercase tracking-wider', 'Прогрес'),
+            createEl('span', 'text-xs font-bold text-brand-700', `${answeredCount} з ${totalQuestions}`)
+        );
+        const progressBarBg = createEl('div', 'w-full bg-slate-100 h-2 rounded-full overflow-hidden');
+        const progressBarFill = createEl('div', 'bg-brand-500 h-full transition-all duration-300');
+        progressBarFill.style.width = `${progressPercentage}%`;
+        progressBarBg.appendChild(progressBarFill);
+        progressSection.append(progressHeader, progressBarBg);
+
+        // Навігація за питаннями
+        const navSection = createEl('div');
+        navSection.appendChild(createEl('span', 'text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3', 'Навігація за питаннями'));
+        const navGrid = createEl('div', 'flex flex-wrap gap-2');
+        state.quizData.questions.forEach((_, idx) => {
+            const isAnswered = isQuestionAnswered(idx);
+            const bgClass = isAnswered
+                ? 'bg-brand-600 text-white font-bold'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+            const link = createEl('a', `h-9 w-9 rounded-lg flex items-center justify-center text-xs transition ${bgClass}`, String(idx + 1));
+            link.href = `#q-${idx}`;
+            navGrid.appendChild(link);
+        });
+        navSection.appendChild(navGrid);
+
+        // Кнопка завершення у сайдбарі
+        const sideBtnWrap = createEl('div', 'pt-2 border-t border-slate-100');
+        const sideFinishBtn = createEl('button', `w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm shadow transition-all flex items-center justify-center gap-2 ${isAllAnswered ? 'bg-brand-600 hover:bg-brand-700 text-white cursor-pointer' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`);
+        sideFinishBtn.disabled = !isAllAnswered;
+        sideFinishBtn.addEventListener('click', goToSubmission);
+        sideFinishBtn.append(
+            createEl('span', '', 'Завершити тест'),
+            createIcon('check-circle', 'w-4 h-4')
+        );
+        sideBtnWrap.appendChild(sideFinishBtn);
+
+        stickyBox.append(progressSection, navSection, sideBtnWrap);
+        aside.appendChild(stickyBox);
+
+        // --- Список питань ---
+        const questionsCol = createEl('div', 'lg:col-span-9 space-y-6 order-1 lg:order-2');
+
+        state.quizData.questions.forEach((q, idx) => {
+            const section = createEl('section', 'bg-white p-6 rounded-2xl border border-slate-200 shadow-sm scroll-mt-24');
+            section.id = `q-${idx}`;
+
+            const qHeader = createEl('div', 'flex items-start gap-3 mb-4');
+            const badge = createEl('span', 'px-2.5 py-1 bg-brand-100 text-brand-800 text-xs font-bold rounded-lg flex-shrink-0', String(idx + 1));
+            qHeader.appendChild(badge);
+
+            if (q.type === 'fill_in_blanks') {
                 const currentAns = state.userAnswers[idx] || [];
-                let parts = q.question.split(/\[пропуск \d+\]/g);
-                let renderedQuestion = [];
+                const parts = q.question.split(/\[пропуск \d+\]/g);
+                const contentDiv = createEl('div', 'text-base sm:text-lg font-bold font-heading text-slate-800 leading-relaxed whitespace-pre-wrap');
 
                 for (let i = 0; i < parts.length; i++) {
-                    renderedQuestion.push(formatText(parts[i]));
+                    contentDiv.appendChild(document.createTextNode(formatText(parts[i])));
                     if (i < q.blanks_count) {
                         const correctVal = q.correct_answer[i];
                         const incorrectArr = q.incorrect_answers[i] || [];
                         const opts = Array.from(new Set([correctVal, ...incorrectArr])).sort();
 
-                        renderedQuestion.push(`
-                            <select 
-                                onchange="handleBlankAnswer(${idx}, ${i}, this.value)"
-                                class="inline-block mx-1 p-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 outline-none font-semibold text-brand-700"
-                            >
-                                <option value="">[пропуск ${i + 1}]</option>
-                                ${opts.map(o => `
-                                    <option value="${escapeHtml(o)}" ${currentAns[i] === o ? 'selected' : ''}>${escapeHtml(o)}</option>
-                                `).join('')}
-                            </select>
-                        `);
+                        const select = createEl('select', 'inline-block mx-1 p-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 outline-none font-semibold text-brand-700');
+                        select.addEventListener('change', (e) => handleBlankAnswer(idx, i, e.target.value));
+
+                        const defaultOpt = createEl('option', '', `[пропуск ${i + 1}]`);
+                        defaultOpt.value = '';
+                        select.appendChild(defaultOpt);
+
+                        opts.forEach(o => {
+                            const optEl = createEl('option', '', o);
+                            optEl.value = o;
+                            if (currentAns[i] === o) optEl.selected = true;
+                            select.appendChild(optEl);
+                        });
+
+                        contentDiv.appendChild(select);
                     }
                 }
 
-                return `
-                    <section id="q-${idx}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm scroll-mt-24">
-                        <div class="flex items-start gap-3 mb-4">
-                            <span class="px-2.5 py-1 bg-brand-100 text-brand-800 text-xs font-bold rounded-lg flex-shrink-0">
-                                ${idx + 1}
-                            </span>
-                            <div class="text-base sm:text-lg font-bold font-heading text-slate-800 leading-relaxed">
-                                ${renderedQuestion.join('')}
-                            </div>
-                        </div>
-                    </section>
-                `;
+                qHeader.appendChild(contentDiv);
+                section.appendChild(qHeader);
+                questionsCol.appendChild(section);
+                return;
             }
 
-            return `
-                <section id="q-${idx}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm scroll-mt-24">
-                    <div class="flex items-start gap-3 mb-4">
-                        <span class="px-2.5 py-1 bg-brand-100 text-brand-800 text-xs font-bold rounded-lg flex-shrink-0">
-                            ${idx + 1}
-                        </span>
-                        <h3 class="text-base sm:text-lg font-bold font-heading text-slate-800 leading-snug whitespace-pre-wrap">${formatText(q.question)}</h3>
-                    </div>
-                    <div class="space-y-2.5">
-                        ${optionsHtml}
-                    </div>
-                </section>
-            `;
-        }).join('');
+            // Для single_choice та matching
+            const titleEl = createEl('h3', 'text-base sm:text-lg font-bold font-heading text-slate-800 leading-snug whitespace-pre-wrap', formatText(q.question));
+            qHeader.appendChild(titleEl);
+            section.appendChild(qHeader);
 
-        const navGrid = state.quizData.questions.map((_, idx) => {
-            const isAnswered = isQuestionAnswered(idx);
-            const bgClass = isAnswered 
-                ? 'bg-brand-600 text-white font-bold' 
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+            const bodyWrap = createEl('div', 'space-y-2.5');
 
-            return `
-                <a href="#q-${idx}" class="h-9 w-9 rounded-lg flex items-center justify-center text-xs transition ${bgClass}">
-                    ${idx + 1}
-                </a>
-            `;
-        }).join('');
+            if (q.type === 'single_choice') {
+                q.options.forEach((opt) => {
+                    const isSelected = state.userAnswers[idx] === opt;
+                    const borderClass = isSelected
+                        ? 'border-brand-500 bg-brand-50/60 shadow-sm ring-1 ring-brand-500'
+                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50';
 
-        return `
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                
-                <!-- Sidebar status & navigation -->
-                <aside class="lg:col-span-3 order-2 lg:order-1">
-                    <div class="sticky top-20 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5">
-                        <div>
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Прогрес</span>
-                                <span class="text-xs font-bold text-brand-700">${answeredCount} з ${totalQuestions}</span>
-                            </div>
-                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                                <div class="bg-brand-500 h-full transition-all duration-300" style="width: ${progressPercentage}%"></div>
-                            </div>
-                        </div>
+                    const label = createEl('label', `flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${borderClass}`);
+                    const radioWrap = createEl('div', 'pt-0.5 flex-shrink-0');
+                    const radio = createEl('input', 'w-4 h-4 text-brand-600 focus:ring-brand-500 border-slate-300');
+                    radio.type = 'radio';
+                    radio.name = `question-${idx}`;
+                    radio.checked = isSelected;
+                    radio.addEventListener('change', () => handleAnswer(idx, opt));
 
-                        <div>
-                            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Навігація за питаннями</span>
-                            <div class="flex flex-wrap gap-2">
-                                ${navGrid}
-                            </div>
-                        </div>
+                    radioWrap.appendChild(radio);
 
-                        <div class="pt-2 border-t border-slate-100">
-                            <button
-                                onclick="goToSubmission()"
-                                ${!isAllAnswered ? 'disabled' : ''}
-                                class="w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm shadow transition-all flex items-center justify-center gap-2 ${isAllAnswered ? 'bg-brand-600 hover:bg-brand-700 text-white cursor-pointer' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}"
-                            >
-                                <span>Завершити тест</span>
-                                <i data-lucide="check-circle" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-                </aside>
+                    const textSpan = createEl('span', 'text-slate-700 text-sm leading-relaxed whitespace-pre-wrap', formatText(opt));
 
-                <!-- Questions list -->
-                <div class="lg:col-span-9 space-y-6 order-1 lg:order-2">
-                    ${questionsHtml}
-                    
-                    <div class="pt-4 flex justify-end">
-                        <button
-                            onclick="goToSubmission()"
-                            ${!isAllAnswered ? 'disabled' : ''}
-                            class="py-3.5 px-8 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 ${isAllAnswered ? 'bg-brand-600 hover:bg-brand-700 text-white transform hover:-translate-y-0.5' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}"
-                        >
-                            Завершити тест
-                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+                    label.append(radioWrap, textSpan);
+                    bodyWrap.appendChild(label);
+                });
+            } else if (q.type === 'matching') {
+                const currentAns = state.userAnswers[idx] || {};
+                const matchList = createEl('div', 'space-y-4');
+
+                q.left_items.forEach(item => {
+                    const row = createEl('div', 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200');
+                    const leftText = createEl('span', 'text-sm font-medium text-slate-700 whitespace-pre-wrap', `${item.id}. ${formatText(item.text)}`);
+
+                    const select = createEl('select', 'p-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-500 outline-none');
+                    select.addEventListener('change', (e) => handleMatchingAnswer(idx, item.id, e.target.value));
+
+                    const placeholderOpt = createEl('option', '', 'Оберіть варіант...');
+                    placeholderOpt.value = '';
+                    select.appendChild(placeholderOpt);
+
+                    q.right_items.forEach(r => {
+                        const optEl = createEl('option', '', `${r.key}) ${formatText(r.text)}`);
+                        optEl.value = r.key;
+                        if (currentAns[item.id] === r.key) optEl.selected = true;
+                        select.appendChild(optEl);
+                    });
+
+                    row.append(leftText, select);
+                    matchList.appendChild(row);
+                });
+
+                bodyWrap.appendChild(matchList);
+            }
+
+            section.appendChild(bodyWrap);
+            questionsCol.appendChild(section);
+        });
+
+        // Нижня кнопка завершення
+        const bottomBtnWrap = createEl('div', 'pt-4 flex justify-end');
+        const bottomFinishBtn = createEl('button', `py-3.5 px-8 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 ${isAllAnswered ? 'bg-brand-600 hover:bg-brand-700 text-white transform hover:-translate-y-0.5 cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`);
+        bottomFinishBtn.disabled = !isAllAnswered;
+        bottomFinishBtn.addEventListener('click', goToSubmission);
+        bottomFinishBtn.append(
+            document.createTextNode('Завершити тест'),
+            createIcon('arrow-right', 'w-4 h-4')
+        );
+        bottomBtnWrap.appendChild(bottomFinishBtn);
+        questionsCol.appendChild(bottomBtnWrap);
+
+        grid.append(aside, questionsCol);
+        return grid;
     }
 
     function renderResult() {
@@ -697,54 +712,54 @@
             message = 'Чудовий результат! Вітаємо!'; 
         }
 
-        return `
-            <div class="max-w-2xl mx-auto space-y-8">
-                <!-- Result Summary Header -->
-                <div class="bg-white p-8 sm:p-10 rounded-2xl border border-slate-200 shadow-sm text-center">
-                    <div class="inline-flex items-center justify-center p-4 rounded-full bg-brand-50 border border-brand-100 mb-4">
-                        <i data-lucide="award" class="w-12 h-12 text-brand-600"></i>
-                    </div>
-                    <h2 class="text-2xl sm:text-3xl font-bold font-heading text-slate-800 mb-2">Тест завершено</h2>
-                    
-                    <div class="inline-block px-6 py-2.5 rounded-full border text-3xl font-extrabold font-heading ${scoreBadge} my-4">
-                        ${score} / ${total}
-                    </div>
-                    
-                    <p class="text-slate-600 text-sm max-w-md mx-auto mb-6">${message}</p>
-                    
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 inline-flex items-center gap-3 text-xs sm:text-sm text-slate-600 mb-6">
-                        <i data-lucide="check-circle-2" class="w-5 h-5 text-brand-600 flex-shrink-0"></i>
-                        <span>Результат збережено для: <strong class="text-slate-800">${escapeHtml(state.studentName)} (${escapeHtml(state.studentClass)})</strong></span>
-                    </div>
+        const wrapper = createEl('div', 'max-w-2xl mx-auto space-y-8');
+        const card = createEl('div', 'bg-white p-8 sm:p-10 rounded-2xl border border-slate-200 shadow-sm text-center');
 
-                    <div class="flex justify-center">
-                        <button
-                            onclick="restartQuiz()"
-                            class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-6 rounded-xl transition flex items-center gap-2 text-xs sm:text-sm shadow-sm"
-                        >
-                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                            Пройти тест повторно
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+        const awardWrap = createEl('div', 'inline-flex items-center justify-center p-4 rounded-full bg-brand-50 border border-brand-100 mb-4');
+        awardWrap.appendChild(createIcon('award', 'w-12 h-12 text-brand-600'));
+
+        const title = createEl('h2', 'text-2xl sm:text-3xl font-bold font-heading text-slate-800 mb-2', 'Тест завершено');
+        const scoreEl = createEl('div', `inline-block px-6 py-2.5 rounded-full border text-3xl font-extrabold font-heading ${scoreBadge} my-4`, `${score} / ${total}`);
+        const msgEl = createEl('p', 'text-slate-600 text-sm max-w-md mx-auto mb-6', message);
+
+        const savedBox = createEl('div', 'bg-slate-50 border border-slate-200 rounded-xl p-4 inline-flex items-center gap-3 text-xs sm:text-sm text-slate-600 mb-6');
+        savedBox.appendChild(createIcon('check-circle-2', 'w-5 h-5 text-brand-600 flex-shrink-0'));
+        const savedText = createEl('span');
+        savedText.append(
+            document.createTextNode('Результат збережено для: '),
+            createEl('strong', 'text-slate-800', `${state.studentName} (${state.studentClass})`)
+        );
+        savedBox.appendChild(savedText);
+
+        const btnWrap = createEl('div', 'flex justify-center');
+        const restartBtn = createEl('button', 'bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-6 rounded-xl transition flex items-center gap-2 text-xs sm:text-sm shadow-sm cursor-pointer');
+        restartBtn.addEventListener('click', restartQuiz);
+        restartBtn.append(
+            createIcon('rotate-ccw', 'w-4 h-4'),
+            document.createTextNode('Пройти тест повторно')
+        );
+        btnWrap.appendChild(restartBtn);
+
+        card.append(awardWrap, title, scoreEl, msgEl, savedBox, btnWrap);
+        wrapper.appendChild(card);
+        return wrapper;
     }
 
     // --- MAIN RENDER LOOP ---
     function render() {
         const app = document.getElementById('app');
+        app.replaceChildren();
         
         if (state.view === 'loading') {
-            app.innerHTML = renderLoading();
+            app.appendChild(renderLoading());
         } else if (state.view === 'error') {
-            app.innerHTML = renderError();
+            app.appendChild(renderError());
         } else if (state.view === 'quiz') {
-            app.innerHTML = renderQuiz();
+            app.appendChild(renderQuiz());
         } else if (state.view === 'submission') {
-            app.innerHTML = renderSubmission();
+            app.appendChild(renderSubmission());
         } else if (state.view === 'result') {
-            app.innerHTML = renderResult();
+            app.appendChild(renderResult());
         }
         
         if (window.lucide) {
