@@ -113,8 +113,28 @@
     };
 
     // --- UTILITIES & NORMALIZATION ---
-    function normalizeQuizData(data) {
-        if (!data || typeof data !== 'object') return null;
+    function sanitizeAngleBrackets(value) {
+        if (typeof value === 'string') {
+            return value.replace(/</g, '‹').replace(/>/g, '›');
+        }
+        if (Array.isArray(value)) {
+            return value.map(sanitizeAngleBrackets);
+        }
+        if (value && typeof value === 'object') {
+            const sanitizedObj = {};
+            for (const key of Object.keys(value)) {
+                sanitizedObj[key] = sanitizeAngleBrackets(value[key]);
+            }
+            return sanitizedObj;
+        }
+        return value;
+    }
+
+    function normalizeQuizData(rawData) {
+        if (!rawData || typeof rawData !== 'object') return null;
+
+        // Замінюємо всі < та > у завантаженому JSON на ‹ та ›
+        const data = sanitizeAngleBrackets(rawData);
 
         // Перевірка старого чи нового формату за ключами title / quizTitle
         const title = data.title || data.quizTitle;
@@ -201,9 +221,7 @@
         try {
             const response = await fetch(jsonUrl);
             if (!response.ok) throw new Error(`HTTP помилка! Статус: ${response.status}`);
-            const rawText = await response.text();
-            const sanitizedText = rawText.replace(/</g, '˂').replace(/>/g, '˃');
-            const rawData = JSON.parse(sanitizedText);
+            const rawData = await response.json();
             
             const normalizedData = normalizeQuizData(rawData);
 
